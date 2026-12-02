@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Token CA Checker — Montra / Elysium</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #f4f5f2;
+        --panel: #ffffff;
+        --panel-2: #eceee9;
+        --ink: #14181a;
+        --ink-soft: #4c565c;
+        --ink-faint: #7d878d;
+        --line: #d9ddd6;
+        --accent: #0e7a5f;
+        --accent-ink: #ffffff;
+        --buy: #0e7a5f;
+        --buy-bg: #e2f2ec;
+        --sell: #c0392b;
+        --sell-bg: #fbe9e6;
+        --warn-bg: #fdf3e0;
+        --warn-ink: #7a5410;
+        --err-bg: #fbe9e6;
+        --err-ink: #8f2a1e;
+        --bar-track: #e3e6e0;
+        --shadow: 0 1px 2px rgba(20, 24, 26, .06), 0 8px 24px rgba(20, 24, 26, .06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1113;
+          --panel: #151a1d;
+          --panel-2: #1c2226;
+          --ink: #eef1ee;
+          --ink-soft: #a9b4b0;
+          --ink-faint: #6f7c78;
+          --line: #262e31;
+          --accent: #2fbf9a;
+          --accent-ink: #06231b;
+          --buy: #2fbf9a;
+          --buy-bg: #123129;
+          --sell: #ff7a6b;
+          --sell-bg: #3a1d19;
+          --warn-bg: #33270f;
+          --warn-ink: #f0c169;
+          --err-bg: #3a1d19;
+          --err-ink: #ff9a8c;
+          --bar-track: #232a2d;
+          --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Sora", system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace; }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 56px; }
+
+      header.hero { padding: 14px 0 6px; }
+      header.hero h1 {
+        margin: 0 0 6px;
+        font-size: clamp(26px, 5.4vw, 38px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.12;
+      }
+      header.hero p { margin: 0; color: var(--ink-soft); font-size: 15px; max-width: 56ch; }
+
+      .search-card {
+        margin-top: 20px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 16px;
+      }
+      .search-card label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--ink-faint);
+        margin-bottom: 8px;
+      }
+      .search-row { display: flex; gap: 10px; }
+      .search-row input {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 48px;
+        padding: 10px 14px;
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 14px;
+        color: var(--ink);
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        outline: none;
+      }
+      .search-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+      .search-row button {
+        flex: 0 0 auto;
+        min-height: 48px;
+        padding: 10px 22px;
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .search-row button:disabled { opacity: .55; cursor: wait; }
+      .hint { margin: 10px 0 0; font-size: 13px; color: var(--ink-faint); }
+      .hint button {
+        background: none; border: 0; padding: 6px 2px; min-height: 32px;
+        font: inherit; font-size: 13px; color: var(--accent); font-weight: 600; cursor: pointer;
+      }
+
+      .status {
+        display: flex; align-items: center; gap: 8px;
+        margin-top: 14px; font-size: 13px; color: var(--ink-soft);
+        min-height: 20px;
+      }
+      .status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-faint); flex: 0 0 auto; }
+      .status.loading .dot { background: var(--warn-ink); animation: pulse 1s ease-in-out infinite; }
+      .status.ok .dot { background: var(--buy); }
+      .status.error .dot { background: var(--sell); }
+      @keyframes pulse { 50% { opacity: .3; } }
+      @media (prefers-reduced-motion: reduce) { .status.loading .dot { animation: none; } }
+
+      .alert {
+        margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 14px; display: none;
+      }
+      .alert.show { display: block; }
+      .alert.error { background: var(--err-bg); color: var(--err-ink); }
+      .alert strong { display: block; margin-bottom: 2px; }
+
+      #result { display: none; }
+      #result.show { display: block; }
+
+      .token-head {
+        margin-top: 20px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 18px;
+        display: flex; gap: 16px; align-items: flex-start;
+      }
+      .token-logo {
+        width: 64px; height: 64px; border-radius: 12px; flex: 0 0 auto;
+        background: var(--panel-2); border: 1px solid var(--line);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 26px; color: var(--accent);
+        overflow: hidden;
+      }
+      .token-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .token-head .main { min-width: 0; flex: 1; }
+      .token-head h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; overflow-wrap: anywhere; }
+      .token-head .sym {
+        display: inline-block; margin-top: 4px;
+        font-family: "IBM Plex Mono", monospace; font-size: 13px; font-weight: 600;
+        color: var(--accent); background: var(--buy-bg);
+        padding: 2px 8px; border-radius: 999px;
+      }
+      .price-line { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+      .price-line .price { font-size: 22px; font-weight: 800; }
+      .price-line .price-usd { color: var(--ink-soft); font-size: 15px; }
+
+      .addr-list { margin-top: 14px; display: grid; gap: 8px; }
+      .addr-row {
+        display: flex; align-items: center; gap: 10px;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+        padding: 8px 8px 8px 12px;
+      }
+      .addr-row .k { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); flex: 0 0 64px; }
+      .addr-row .v { font-family: "IBM Plex Mono", monospace; font-size: 12.5px; overflow-wrap: anywhere; min-width: 0; flex: 1; }
+      .copy-btn {
+        flex: 0 0 auto; min-height: 36px; min-width: 64px;
+        font: inherit; font-size: 12.5px; font-weight: 600;
+        color: var(--accent); background: var(--panel);
+        border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+      }
+
+      .stats {
+        margin-top: 16px;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      }
+      .stat {
+        background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+        padding: 14px; box-shadow: var(--shadow);
+      }
+      .stat .k { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-faint); }
+      .stat .v { margin-top: 4px; font-size: 19px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+      .stat .s { margin-top: 2px; font-size: 12.5px; color: var(--ink-soft); }
+
+      .grad {
+        margin-top: 16px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        box-shadow: var(--shadow); padding: 18px;
+      }
+      .grad .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+      .grad h3 { margin: 0; font-size: 16px; font-weight: 800; }
+      .grad .stage {
+        font-family: "IBM Plex Mono", monospace; font-size: 12.5px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .06em;
+        color: var(--accent); background: var(--buy-bg); padding: 3px 10px; border-radius: 999px;
+      }
+      .grad .pct { font-size: 26px; font-weight: 800; margin-top: 10px; }
+      .bar { margin-top: 8px; height: 14px; border-radius: 999px; background: var(--bar-track); overflow: hidden; }
+      .bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .6s ease; }
+      @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+      .grad .note { margin: 10px 0 0; font-size: 13px; color: var(--ink-soft); }
+
+      .trades {
+        margin-top: 16px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+        box-shadow: var(--shadow); padding: 18px;
+      }
+      .trades .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+      .trades h3 { margin: 0; font-size: 16px; font-weight: 800; }
+      .refresh-btn {
+        min-height: 36px; padding: 6px 14px;
+        font: inherit; font-size: 13px; font-weight: 600;
+        color: var(--accent); background: var(--panel-2);
+        border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+      }
+      .trade-list { margin-top: 12px; display: grid; gap: 8px; }
+      .trade {
+        display: grid;
+        grid-template-columns: 52px 1fr auto;
+        gap: 4px 12px; align-items: center;
+        padding: 10px 12px;
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+      }
+      .side {
+        font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+        text-align: center; padding: 4px 0; border-radius: 6px;
+      }
+      .side.buy { color: var(--buy); background: var(--buy-bg); }
+      .side.sell { color: var(--sell); background: var(--sell-bg); }
+      .trade .amt { font-weight: 700; font-size: 14.5px; overflow-wrap: anywhere; }
+      .trade .amt .unit { color: var(--ink-faint); font-weight: 500; font-size: 12.5px; }
+      .trade .val { font-family: "IBM Plex Mono", monospace; font-size: 13.5px; font-weight: 600; text-align: right; }
+      .trade .meta {
+        grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 14px;
+        font-size: 12px; color: var(--ink-faint);
+      }
+      .trade .meta .mono { font-size: 11.5px; }
+      .empty { color: var(--ink-soft); font-size: 14px; margin: 12px 0 2px; }
+
+      footer { margin-top: 28px; font-size: 12.5px; color: var(--ink-faint); }
+      footer a { color: var(--accent); }
+
+      @media (max-width: 640px) {
+        .stats { grid-template-columns: repeat(2, 1fr); }
+        .search-row { flex-direction: column; }
+        .search-row button { width: 100%; }
+        .token-head { flex-direction: column; }
+        .trade { grid-template-columns: 48px 1fr; }
+        .trade .val { grid-column: 2; text-align: left; }
+        .trade .meta { grid-column: 1 / 3; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <h1>Token CA Checker</h1>
+        <p>Paste a Montra token contract address (CA) on Elysium and get its live price, market cap, holders, trades, and graduation progress — straight from the Montra API. No wallet connection, no sign-up.</p>
+      </header>
+
+      <section class="search-card">
+        <label for="ca">Contract address (CA)</label>
+        <form class="search-row" id="check-form">
+          <input id="ca" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 value="0x1315bb5075204Bd7a9b6bae4c356DD3c7022EC4B" placeholder="0x…" aria-label="Token contract address" />
+          <button type="submit" id="check-btn">Check token</button>
+        </form>
+        <p class="hint">Prefilled with CHECKER, a real Montra token. <button type="button" id="use-example">Reset to example</button></p>
+        <div class="status" id="status" role="status" aria-live="polite">
+          <span class="dot"></span><span id="status-text">Ready — press “Check token” or wait for the automatic lookup.</span>
+        </div>
+        <div class="alert error" id="alert" role="alert"></div>
+      </section>
+
+      <section id="result" aria-live="polite">
+        <div class="token-head">
+          <div class="token-logo" id="token-logo">?</div>
+          <div class="main">
+            <h2 id="token-name">—</h2>
+            <span class="sym" id="token-symbol">—</span>
+            <div class="price-line">
+              <span class="price mono" id="token-price">—</span>
+              <span class="price-usd mono" id="token-price-usd">—</span>
+            </div>
+            <div class="addr-list">
+              <div class="addr-row">
+                <span class="k">Contract</span>
+                <span class="v" id="token-address">—</span>
+                <button type="button" class="copy-btn" data-copy="token-address">Copy</button>
+              </div>
+              <div class="addr-row">
+                <span class="k">Creator</span>
+                <span class="v" id="token-creator">—</span>
+                <button type="button" class="copy-btn" data-copy="token-creator">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="k">Market cap</div><div class="v mono" id="stat-mcap">—</div><div class="s mono" id="stat-mcap-usd">—</div></div>
+          <div class="stat"><div class="k">Holders</div><div class="v mono" id="stat-holders">—</div><div class="s">wallets holding this token</div></div>
+          <div class="stat"><div class="k">Total swaps</div><div class="v mono" id="stat-swaps">—</div><div class="s mono" id="stat-buysell">—</div></div>
+          <div class="stat"><div class="k">Volume 24h</div><div class="v mono" id="stat-vol">—</div><div class="s mono" id="stat-vol-usd">—</div></div>
+          <div class="stat"><div class="k">Creator fees</div><div class="v mono" id="stat-fees">—</div><div class="s mono" id="stat-fees-claimed">—</div></div>
+          <div class="stat"><div class="k">Launched</div><div class="v" id="stat-launched" style="font-size:16px">—</div><div class="s mono" id="stat-hype-usd">—</div></div>
+        </div>
+
+        <div class="grad">
+          <div class="top">
+            <h3>Graduation progress</h3>
+            <span class="stage" id="grad-stage">—</span>
+          </div>
+          <div class="pct mono" id="grad-pct">—</div>
+          <div class="bar"><div id="grad-bar" style="width:0%"></div></div>
+          <p class="note" id="grad-note">Progress toward leaving the launch curve and graduating to full open-market trading on Montra.</p>
+        </div>
+
+        <div class="trades">
+          <div class="top">
+            <h3>Recent trades</h3>
+            <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
+          </div>
+          <div class="trade-list" id="trade-list"></div>
+          <p class="empty" id="trade-empty" style="display:none">No trades recorded for this token yet.</p>
+        </div>
+      </section>
+
+      <footer>
+        Data: <a href="https://api.montramarkets.xyz" target="_blank" rel="noopener">Montra public API</a> (api.montramarkets.xyz) · Chain: Elysium (99901) · Quote currency: HYPE. Figures are read live when you run a check and can move between checks.
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        var API = "https://api.montramarkets.xyz/api/tokens/";
+        var EXAMPLE = "0x1315bb5075204Bd7a9b6bae4c356DD3c7022EC4B";
+        var ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+
+        var form = document.getElementById("check-form");
+        var input = document.getElementById("ca");
+        var btn = document.getElementById("check-btn");
+        var statusBox = document.getElementById("status");
+        var statusText = document.getElementById("status-text");
+        var alertBox = document.getElementById("alert");
+        var result = document.getElementById("result");
+        var currentCa = null;
+
+        function setStatus(state, text) {
+          statusBox.className = "status " + state;
+          statusText.textContent = text;
+        }
+        function showError(title, body) {
+          alertBox.innerHTML = "";
+          var s = document.createElement("strong");
+          s.textContent = title;
+          alertBox.appendChild(s);
+          alertBox.appendChild(document.createTextNode(body));
+          alertBox.className = "alert error show";
+        }
+        function hideError() { alertBox.className = "alert error"; alertBox.innerHTML = ""; }
+
+        /* ---- number helpers (values arrive as decimal strings / wei strings) ---- */
+        function fmtNum(n, maxFrac) {
+          if (n === null || n === undefined || isNaN(n)) return "—";
+          return n.toLocaleString("en-US", { maximumFractionDigits: maxFrac == null ? 4 : maxFrac });
+        }
+        function fmtUsd(n) {
+          if (n === null || n === undefined || isNaN(n)) return "—";
+          if (n > 0 && n < 0.01) return "$" + n.toExponential(2);
+          return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        function fmtPriceUsd(n) {
+          if (n === null || n === undefined || isNaN(n)) return "—";
+          if (n > 0 && n < 0.000001) return "$" + n.toExponential(3);
+          return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 8 });
+        }
+        /* wei string (18 decimals) -> human number, string-safe for huge supplies */
+        function weiToNum(wei) {
+          if (wei === null || wei === undefined) return NaN;
+          var s = String(wei).replace(/[^0-9]/g, "");
+          if (!s) return 0;
+          while (s.length < 19) s = "0" + s;
+          var intPart = s.slice(0, s.length - 18);
+          var fracPart = s.slice(s.length - 18);
+          return parseFloat(intPart + "." + fracPart);
+        }
+        function fmtCompact(n) {
+          if (isNaN(n)) return "—";
+          if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+          if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+          if (n >= 1e3) return (n / 1e3).toFixed(2) + "K";
+          return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+        }
+        function fmtHype(n, frac) {
+          if (isNaN(n)) return "—";
+          return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: frac == null ? 4 : frac }) + " HYPE";
+        }
+        function shortAddr(a) {
+          if (!a || a.length < 12) return a || "—";
+          return a.slice(0, 6) + "…" + a.slice(-4);
+        }
+        function fmtDateTime(ms) {
+          if (!ms) return "—";
+          return new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        }
+        function fmtTime(ms) {
+          if (!ms) return "—";
+          var diff = Date.now() - ms;
+          if (diff < 60000) return "just now";
+          if (diff < 3600000) return Math.floor(diff / 60000) + "m ago";
+          if (diff < 86400000) return Math.floor(diff / 3600000) + "h ago";
+          if (diff < 86400000 * 30) return Math.floor(diff / 86400000) + "d ago";
+          return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+        }
+
+        /* ---- rendering ---- */
+        function renderToken(t) {
+          var logo = document.getElementById("token-logo");
+          logo.innerHTML = "";
+          if (t.imageUrl) {
+            var img = document.createElement("img");
+            img.src = t.imageUrl;
+            img.alt = (t.name || t.symbol || "Token") + " logo";
+            img.onerror = function () {
+              logo.innerHTML = "";
+              logo.textContent = (t.symbol || "?").charAt(0);
+            };
+            logo.appendChild(img);
+          } else {
+            logo.textContent = (t.symbol || "?").charAt(0);
+          }
+
+          document.getElementById("token-name").textContent = t.name || "Unknown token";
+          document.getElementById("token-symbol").textContent = "$" + (t.symbol || "—");
+          document.getElementById("token-address").textContent = t.address || currentCa;
+          document.getElementById("token-creator").textContent = t.creator || "—";
+
+          var priceHype = parseFloat(t.price);
+          document.getElementById("token-price").textContent =
+            isNaN(priceHype) ? "—" : priceHype.toExponential(3) + " HYPE";
+          document.getElementById("token-price-usd").textContent = fmtPriceUsd(parseFloat(t.priceUsd)) + " per token";
+
+          document.getElementById("stat-mcap").textContent = fmtHype(parseFloat(t.marketCap), 2);
+          document.getElementById("stat-mcap-usd").textContent = fmtUsd(parseFloat(t.marketCapUsd));
+          document.getElementById("stat-holders").textContent =
+            (t.holders === null || t.holders === undefined) ? "—" : Number(t.holders).toLocaleString("en-US");
+          document.getElementById("stat-swaps").textContent =
+            (t.swaps === null || t.swaps === undefined) ? "—" : Number(t.swaps).toLocaleString("en-US");
+          var st = t.stats || {};
+          document.getElementById("stat-buysell").textContent =
+            (st.buys != null && st.sells != null) ? st.buys + " buys · " + st.sells + " sells" : "";
+
+          document.getElementById("stat-vol").textContent = fmtHype(weiToNum(t.volume24h), 4);
+          document.getElementById("stat-vol-usd").textContent = fmtUsd(parseFloat(t.volume24hUsd));
+
+          document.getElementById("stat-fees").textContent = fmtHype(weiToNum(st.creatorFees), 6);
+          document.getElementById("stat-fees-claimed").textContent =
+            st.creatorClaimed != null ? "claimed: " + fmtHype(weiToNum(st.creatorClaimed), 6) : "";
+
+          document.getElementById("stat-launched").textContent = fmtDateTime(t.launchedAt);
+          document.getElementById("stat-hype-usd").textContent =
+            t.quote && t.quote.usd ? "1 HYPE = " + fmtUsd(parseFloat(t.quote.usd)) : "";
+
+          /* graduation */
+          var g = t.graduation || {};
+          var pct = (typeof g.progressBps === "number") ? g.progressBps / 100 : 0;
+          document.getElementById("grad-stage").textContent = g.stage || "unknown";
+          document.getElementById("grad-pct").textContent = pct.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
+          document.getElementById("grad-bar").style.width = Math.min(100, Math.max(0, pct)) + "%";
+          var note = document.getElementById("grad-note");
+          if (g.graduatedAt) {
+            note.textContent = "Graduated on " + fmtDateTime(g.graduatedAt) + " — this token has left the launch curve and trades on the open market.";
+          } else if (g.stage === "new") {
+            note.textContent = "Stage: new — this token is still at the start of its launch curve, far from graduation. Progress is measured by Montra in basis points (10,000 bps = 100%).";
+          } else {
+            note.textContent = "Still on the launch curve. Progress is measured by Montra in basis points (10,000 bps = 100%); at 100% the token graduates to full open-market trading.";
+          }
+
+          result.className = "show";
+        }
+
+        function renderTrades(trades, symbol) {
+          var list = document.getElementById("trade-list");
+          var empty = document.getElementById("trade-empty");
+          list.innerHTML = "";
+          var shown = (trades || []).slice(0, 10);
+          if (!shown.length) { empty.style.display = "block"; return; }
+          empty.style.display = "none";
+          shown.forEach(function (tr) {
+            var row = document.createElement("div");
+            row.className = "trade";
+
+            var side = document.createElement("span");
+            side.className = "side " + (tr.isBuy ? "buy" : "sell");
+            side.textContent = tr.isBuy ? "Buy" : "Sell";
+
+            var amt = document.createElement("div");
+            amt.className = "amt";
+            amt.textContent = fmtCompact(weiToNum(tr.tokenAmount)) + " ";
+            var unit = document.createElement("span");
+            unit.className = "unit";
+            unit.textContent = symbol || "";
+            amt.appendChild(unit);
+
+            var val = document.createElement("div");
+            val.className = "val";
+            val.textContent = fmtHype(weiToNum(tr.quoteAmount), 4);
+
+            var meta = document.createElement("div");
+            meta.className = "meta";
+            var when = document.createElement("span");
+            when.textContent = fmtTime(tr.t) + " · " + fmtDateTime(tr.t);
+            var who = document.createElement("span");
+            who.className = "mono";
+            who.textContent = "by " + shortAddr(tr.sender);
+            var tx = document.createElement("span");
+            tx.className = "mono";
+            tx.textContent = "tx " + shortAddr(tr.txHash);
+            tx.title = tr.txHash || "";
+            meta.appendChild(when);
+            meta.appendChild(who);
+            meta.appendChild(tx);
+
+            row.appendChild(side);
+            row.appendChild(amt);
+            row.appendChild(val);
+            row.appendChild(meta);
+            list.appendChild(row);
+          });
+        }
+
+        /* ---- fetching ---- */
+        function check(ca) {
+          hideError();
+          if (!ADDR_RE.test(ca)) {
+            setStatus("error", "Invalid address format.");
+            showError("That doesn't look like a contract address. ",
+              "A CA is “0x” followed by exactly 40 hex characters (0–9, a–f). Check for missing or extra characters and try again.");
+            result.className = "";
+            return;
+          }
+          currentCa = ca;
+          btn.disabled = true;
+          setStatus("loading", "Contacting the Montra API for " + shortAddr(ca) + " …");
+
+          fetch(API + ca)
+            .then(function (res) {
+              if (res.status === 404) {
+                var e = new Error("notfound");
+                e.code = 404;
+                throw e;
+              }
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              return res.json();
+            })
+            .then(function (token) {
+              renderToken(token);
+              setStatus("loading", "Token loaded — fetching recent trades…");
+              return fetch(API + ca + "/trades?limit=100")
+                .then(function (res) { return res.ok ? res.json() : { trades: [] }; })
+                .then(function (data) {
+                  renderTrades(data.trades || [], token.symbol);
+                  setStatus("ok", "Live from Montra API · updated " + new Date().toLocaleTimeString("en-GB"));
+                })
+                .catch(function () {
+                  renderTrades([], token.symbol);
+                  setStatus("ok", "Token loaded, but the trades request failed · " + new Date().toLocaleTimeString("en-GB"));
+                });
+            })
+            .catch(function (err) {
+              result.className = "";
+              if (err && err.code === 404) {
+                setStatus("error", "Address not found on Montra.");
+                showError("This address is not a Montra token. ",
+                  "The Montra API has no token for " + ca + ". It may be a wallet address, a token from another platform, or a contract on a different chain.");
+              } else {
+                setStatus("error", "Could not reach the Montra API.");
+                showError("The Montra API didn't answer. ",
+                  "Check your connection and press “Check token” again. If it keeps failing, api.montramarkets.xyz may be temporarily down.");
+              }
+            })
+            .then(function () { btn.disabled = false; });
+        }
+
+        form.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          check(input.value.trim());
+        });
+        document.getElementById("use-example").addEventListener("click", function () {
+          input.value = EXAMPLE;
+          check(EXAMPLE);
+        });
+        document.getElementById("refresh-btn").addEventListener("click", function () {
+          if (currentCa) check(currentCa);
+        });
+        document.querySelectorAll(".copy-btn").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var el = document.getElementById(b.getAttribute("data-copy"));
+            var text = el ? el.textContent : "";
+            function done() {
+              var old = b.textContent;
+              b.textContent = "Copied";
+              setTimeout(function () { b.textContent = old; }, 1400);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(done, done);
+            } else { done(); }
+          });
+        });
+
+        /* Auto-run with the prefilled example so the page demonstrates with live data. */
+        check(input.value.trim());
+      })();
+    </script>
+  </body>
+</html>
